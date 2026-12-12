@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Turbo Blog
+Comment=Start Turbo Blog and open the login page
+Comment[zh_CN]=启动 Turbo Blog 并打开登录页
+Terminal=true
+Icon=web-browser
+Exec=bash -c "p=\\$1; if [[ -z \\$p && \\$PWD == */scripts/Linux ]]; then p=\\"\\$PWD/Turbo Blog.desktop\\"; for f in \\"\\$p\\" start.sh ../bootstrap.sh ../launch.mjs; do [[ -f \\$f && -O \\$f && ! -L \\$f ]] || p=; done; fi; if [[ \\$p == file:///* ]]; then p=\\${p#file://}; x='\\\\x'; printf -v p %%b \\"\\${p//%%/\\$x}\\"; fi; d=\\${p%%/*}; if [[ \\$p == /* && -f \\$d/start.sh ]]; then exec bash -- \\"\\$d/start.sh\\"; fi; echo 'Turbo Blog: Open a terminal in the project folder and run bash scripts/Linux/start.sh' >&2; [[ -t 0 ]] && read -r -p 'Press Enter to close'; exit 1" turbo-blog %k

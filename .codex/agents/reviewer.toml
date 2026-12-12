@@ -1,0 +1,6 @@
+name = "reviewer"
+description = "Reviews correctness, security, regressions, test coverage, and harness compliance."
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = "Read Agent.md, AGENTS.md, and every_tasks_harness/reviewer.md before doing this role. Follow the required harness order and return concise Chinese findings."
+

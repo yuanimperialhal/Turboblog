@@ -1,0 +1,83 @@
+# docker compose --env-file backend/.env up --build
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: turbo
+      POSTGRES_DB: turbo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "turbo", "-d", "turbo", "-h", "127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    networks: [database, default]
+    volumes:
+      - blog-data:/data
+    environment:
+      ENV_FILE: ""
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DATABASE_URL: "${DATABASE_URL:-postgres://turbo:${POSTGRES_PASSWORD:-}@db:5432/turbo?sslmode=disable}"
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      JSON_BODY_LIMIT: ${JSON_BODY_LIMIT:-8388608}
+      IMAGE_UPLOAD_LIMIT: ${IMAGE_UPLOAD_LIMIT:-5242880}
+      COMMENT_RATE_LIMIT_WINDOW_MS: ${COMMENT_RATE_LIMIT_WINDOW_MS:-60000}
+      COMMENT_RATE_LIMIT_MAX: ${COMMENT_RATE_LIMIT_MAX:-6}
+      CAPTCHA_FAILURE_LIMIT: ${CAPTCHA_FAILURE_LIMIT:-5}
+      SENSITIVE_WORDS: ${SENSITIVE_WORDS-spam,广告,博彩,辱骂}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      AGENT_URL: http://agent:8090/ask
+      AGENT_TOKEN: ${AGENT_TOKEN:?set AGENT_TOKEN}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-20}
+      AI_MAX_CONTEXT_CHARS: ${AI_MAX_CONTEXT_CHARS:-5000}
+      EMBEDDING_API_URL: ${EMBEDDING_API_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      RERANK_API_URL: ${RERANK_API_URL:-}
+      RERANK_API_KEY: ${RERANK_API_KEY:-}
+      RERANK_MODEL: ${RERANK_MODEL:-}
+      RAG_CHUNK_SIZE: ${RAG_CHUNK_SIZE:-500}
+      RAG_OVERLAP: ${RAG_OVERLAP:-}
+      RAG_TOP_K: ${RAG_TOP_K:-12}
+      RAG_TOP_N: ${RAG_TOP_N:-}
+      RAG_MIN_SIMILARITY: ${RAG_MIN_SIMILARITY:-0.35}
+      RAG_TIMEOUT_SECONDS: ${RAG_TIMEOUT_SECONDS:-10}
+
+  agent:
+    build: ./agent
+    environment:
+      ENV_FILE: ""
+      AGENT_HOST: 0.0.0.0
+      AGENT_PORT: "8090"
+      GO_API_URL: http://backend:8080
+      AGENT_TOKEN: ${AGENT_TOKEN:?set AGENT_TOKEN}
+      AI_PROVIDER: ${AI_PROVIDER:-local}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_BASE: ${AI_API_BASE:-}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-20}
+      AI_MAX_CONTEXT_CHARS: ${AI_MAX_CONTEXT_CHARS:-5000}
+
+volumes:
+  postgres-data:
+  blog-data:
+
+networks:
+  database:
+    internal: true

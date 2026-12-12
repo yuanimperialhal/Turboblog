@@ -1,0 +1,6 @@
+name = "tester"
+description = "Runs focused safe checks and reports exact commands and outcomes."
+model_reasoning_effort = "medium"
+sandbox_mode = "read-only"
+developer_instructions = "Read Agent.md, AGENTS.md, and every_tasks_harness/tester.md before doing this role. Follow the required harness order and return concise Chinese findings."
+

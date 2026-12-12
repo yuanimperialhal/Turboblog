@@ -1,0 +1,6 @@
+name = "planner"
+description = "Clarifies the goal, scope, risks, sequencing, and acceptance criteria."
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = "Read Agent.md, AGENTS.md, and every_tasks_harness/planner.md before doing this role. Follow the required harness order and return concise Chinese findings."
+

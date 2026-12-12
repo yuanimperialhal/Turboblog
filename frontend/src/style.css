@@ -1,0 +1,75 @@
+:root {
+  --text: #162642;
+  --muted: #627189;
+  --line: #e4eaf3;
+  --accent: #2568ef;
+  --bg: #f5f8fc;
+  --surface: #fff;
+  --tint: #eaf2ff;
+  --header-height: 78px;
+  color-scheme: light;
+  font: 16px/1.5 Inter, "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--surface);
+  scroll-padding-top: calc(var(--header-height) + 18px);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e6ecfb;
+  --muted: #a5b7d0;
+  --line: #2d3d58;
+  --accent: #80b1ff;
+  --bg: #0d1524;
+  --surface: #151f31;
+  --tint: #203a60;
+}
+@media(max-width: 800px) {
+  :root { --header-height: 104px }
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, h4, h5, p, blockquote { margin: 0 }
+button, input, textarea, select { font: inherit; color: inherit }
+button { padding: 0; background: none; border: 0; cursor: pointer }
+button:disabled { opacity: .55; cursor: not-allowed }
+a { text-decoration: none; color: inherit }
+svg { flex-shrink: 0 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+.page-width { width: min(1200px, 100% - 64px); margin-inline: auto }
+@media(max-width: 650px) { .page-width { width: calc(100% - 36px) } }
+
+.blog-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 10px;
+  font-weight: 600;
+  background: linear-gradient(116deg, #347afb, #1e60df);
+  color: #fff;
+  box-shadow: 0 5px 12px #105eca20;
+  transition: transform .18s ease;
+}
+.blog-button:hover { transform: translateY(-2px) }
+.blog-button.light { background: var(--tint); color: var(--accent); box-shadow: none }
+.post-category { display: inline-block; color: var(--accent); background: var(--tint); padding: 3px 9px; font-size: 13px; border-radius: 6px; font-weight: 600 }
+.post-category[data-tag="札记"] { color: #0c7b60; background: #e5f8f1 }
+.post-category[data-tag="生活"] { color: #a45319; background: #fff1e3 }
+.blog-status { text-align: center; color: var(--muted); padding: 42px 16px }
+.blog-status button, .blog-status a { color: var(--accent); margin-inline: 6px }
+.markdown-body { line-height: 1.9; overflow-wrap: anywhere; color: var(--text) }
+.markdown-body :is(h1,h2,h3,h4,h5,h6) { margin: 1.2em 0 .5em; line-height: 1.45 }
+.markdown-body :is(h1,h2) { font-size: 1.5em }
+.markdown-body :is(p,ul,ol,blockquote,pre) { margin: .85em 0 }
+.markdown-body > :first-child { margin-top: 0 }
+.markdown-body img { display: block; max-width: 100%; height: auto; margin-inline: auto; border-radius: 10px }
+.markdown-body a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em }
+.markdown-body blockquote { padding: .65em 1em; border-left: 3px solid var(--accent); background: var(--tint); border-radius: 0 8px 8px 0 }
+.markdown-body blockquote p { margin: 0 }
+.markdown-body code { font: .9em/1.7 Consolas, monospace; border-radius: 5px; padding: 2px 6px; background: var(--bg) }
+.markdown-body pre { overflow: auto; background: #14233a; color: #eff6ff; border-radius: 10px; padding: 1em }
+.markdown-body pre code { padding: 0; background: transparent }
+.markdown-body table { display: block; overflow: auto; border-collapse: collapse }
+.markdown-body :is(td,th) { padding: .35em .65em; border: 1px solid var(--line) }
+.markdown-body hr { border: 0; border-top: 1px solid var(--line) }

@@ -1,0 +1,6 @@
+name = "implementer"
+description = "Makes the smallest task-scoped implementation and test changes."
+model_reasoning_effort = "high"
+sandbox_mode = "workspace-write"
+developer_instructions = "Read Agent.md, AGENTS.md, and every_tasks_harness/implementer.md before doing this role. Follow the required harness order and return concise Chinese findings."
+

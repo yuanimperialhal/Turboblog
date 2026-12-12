@@ -1,0 +1,29 @@
+[project]
+name = "turbo-blog"
+version = "0.1.0"
+description = "Turbo Blog FastAPI backend with a Django compatibility fallback"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.116,<1",
+    "httpx>=0.28,<1",
+    "pydantic-settings>=2.10,<3",
+    "sqlalchemy>=2.0,<3",
+    "uvicorn[standard]>=0.35,<1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4,<9",
+]
+legacy = [
+    "django>=5.2,<6",
+    "gunicorn>=23,<24",
+]
+
+[tool.uv]
+default-groups = []
+
+[tool.pytest.ini_options]
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]

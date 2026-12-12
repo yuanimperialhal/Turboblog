@@ -1,0 +1,6 @@
+name = "verifier"
+description = "Confirms the role sequence, repair loop, artifacts, and final evidence are complete."
+model_reasoning_effort = "high"
+sandbox_mode = "read-only"
+developer_instructions = "Read Agent.md, AGENTS.md, and every_tasks_harness/verifier.md before doing this role. Follow the required harness order and return concise Chinese findings."
+
