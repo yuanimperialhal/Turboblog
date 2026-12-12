@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { existsSync } from 'node:fs'
-import { cp, mkdtemp, readFile, readdir, readlink, rm, writeFile } from 'node:fs/promises'
+import { existsSync, statSync } from 'node:fs'
+import { cp, link, mkdtemp, readFile, readdir, readlink, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -48,15 +48,48 @@ function environment(root) {
   return env
 }
 
+// Windows can report a long path for a temporary directory named with an 8.3 alias.
+function executablePids(file, candidates) {
+  const target = statSync(file, { bigint: true })
+  assert.ok(target.ino, 'temporary executable has no file ID')
+  return candidates.filter(({ id, path }) => {
+    if (!Number.isSafeInteger(id) || id <= 0 || !path) return false
+    const actual = statSync(path, { bigint: true, throwIfNoEntry: false })
+    return actual?.dev === target.dev && actual.ino === target.ino
+  }).map(({ id }) => id)
+}
+
+test('matches an executable alias but ignores another copy and vanished candidates', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'Turbo 路径 '))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const file = join(root, 'turbo-blog.exe')
+  const alias = join(root, 'alias.exe')
+  const other = join(root, 'other.exe')
+  await writeFile(file, 'demo')
+  await link(file, alias)
+  await cp(file, other)
+  assert.deepEqual(executablePids(file, [
+    { id: 11, path: other }, { id: 12, path: alias }, { id: 13, path: join(root, 'missing.exe') },
+  ]), [12])
+})
+
 // Resolve the unique temporary executable, never a process name or port alone.
 async function stopGo(root) {
   const file = join(root, 'backend/bin', windows ? 'turbo-blog.exe' : 'turbo-blog')
   let ids = []
   if (windows) {
-    const result = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-      'Get-Process -Name turbo-blog -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:TEST_EXE } | Select-Object -ExpandProperty Id'],
-    { windowsHide: true, encoding: 'utf8', env: { ...environment(root), TEST_EXE: file } })
-    ids = result.trim().split(/\s+/).filter(Boolean)
+    const result = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+      [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+      $candidates = @(Get-Process -Name turbo-blog -ErrorAction SilentlyContinue | ForEach-Object {
+        [pscustomobject]@{ id = $_.Id; path = $_.MainModule.FileName }
+      })
+      ConvertTo-Json -InputObject $candidates -Compress
+    `], { windowsHide: true, encoding: 'utf8', env: environment(root) })
+    const candidates = JSON.parse(result)
+    ids = executablePids(file, candidates)
+    if (ids.length !== 1) {
+      console.error('Go process candidates:', candidates.length, 'with executable paths:', candidates.filter(p => p.path).length)
+    }
   } else {
     for (const pid of await readdir('/proc')) {
       if (/^\d+$/.test(pid) && await readlink('/proc/' + pid + '/exe').catch(() => '') === file) ids.push(pid)
