@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { request } from '../api'
+import { ApiError, request } from '../api'
 
 type Source = { slug: string; title: string }
 type Answer = { answer: string; sources: Source[]; mode: 'local-search' | 'rag-model' | 'pi-agent'; model?: string }
@@ -60,11 +60,17 @@ export function useAsk(initialSlug: string) {
     }
   }
 
-  function open(next = emptyChat(), scope = next.turns.at(-1)?.slug || '') {
+  function stop() {
     controller?.abort()
+    controller = undefined
+    pending.value = ''
+  }
+
+  function open(next = emptyChat(), scope = next.turns.at(-1)?.slug || '') {
+    stop()
     chat.value = next
     slug.value = scope
-    pending.value = question.value = error.value = ''
+    question.value = error.value = ''
   }
 
   function remove() {
@@ -118,13 +124,20 @@ export function useAsk(initialSlug: string) {
       save()
     } catch (cause) {
       if (signal.aborted) return
+      if (cause instanceof ApiError && cause.status === 429) {
+        error.value = '问答服务繁忙，请稍后重试。'
+        return
+      }
       error.value = cause instanceof Error ? cause.message : '提问失败，请重试。'
       if (error.value === 'Question is too short') error.value = '请至少输入两个字。'
     } finally {
-      if (!signal.aborted) pending.value = ''
+      if (!signal.aborted) {
+        controller = undefined
+        pending.value = ''
+      }
     }
   }
 
-  onBeforeUnmount(() => controller?.abort())
-  return { groups, chat, slug, question, pending, error, storageWarning, open, remove, save, rate, submit }
+  onBeforeUnmount(stop)
+  return { groups, chat, slug, question, pending, error, storageWarning, open, remove, save, rate, submit, stop }
 }

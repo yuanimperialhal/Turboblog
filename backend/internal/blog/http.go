@@ -16,10 +16,11 @@ import (
 )
 
 type Server struct {
-	cfg Config
-	db  *sql.DB
-	rag *rag.Service
-	mux *http.ServeMux
+	cfg      Config
+	db       *sql.DB
+	rag      *rag.Service
+	mux      *http.ServeMux
+	askSlots chan struct{}
 }
 
 type object = map[string]any
@@ -30,7 +31,10 @@ func New(c Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{cfg: c, db: db, mux: http.NewServeMux()}
+	if c.AIMaxConcurrent <= 0 {
+		c.AIMaxConcurrent = defaultAIMaxConcurrent
+	}
+	s := &Server{cfg: c, db: db, mux: http.NewServeMux(), askSlots: make(chan struct{}, c.AIMaxConcurrent)}
 	if c.DatabaseURL != "" {
 		if err := s.registerChats(); err != nil {
 			db.Close()

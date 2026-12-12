@@ -34,7 +34,7 @@ func (s *Server) retrieve(ctx context.Context, questions []string, scope string,
 	}
 	// Re-read public posts after the embedding/reranking request. A removed
 	// or overwritten chunk must never be supplied to the model.
-	posts, err := s.posts(false, "")
+	posts, err := s.postsContext(ctx, false, "")
 	if err != nil {
 		return nil, nil, err
 	}

@@ -50,7 +50,7 @@
   font-weight: 600;
   color: white;
 }
-.ask-sidebar .ask-new:hover, .ask-compose button[type="submit"]:hover { color: white; filter: brightness(1.06); }
+.ask-sidebar .ask-new:hover, .ask-compose button:hover { color: white; filter: brightness(1.06); }
 .ask-history { overflow-y: auto; flex: 1; min-height: 80px; }
 .ask-history h3, .ask-history p { margin: 0 12px 10px; color: var(--muted); font-weight: 400; font-size: 14px; }
 .ask-history section + section { margin-top: 26px; }
@@ -194,7 +194,7 @@
 }
 .ask-compose label:focus-within { outline: 2px solid var(--accent); }
 .ask-compose select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.ask-compose button[type="submit"] {
+.ask-compose button {
   background: var(--accent);
   border-radius: 12px;
   color: white;

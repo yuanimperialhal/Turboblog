@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowUp, ArrowUpRight, BookOpen, ChevronDown, Ellipsis, MessageSquare,
-  PanelLeftClose, PanelLeftOpen, Plus,
+  PanelLeftClose, PanelLeftOpen, Plus, Square,
 } from 'lucide-vue-next'
 import AskAnswer from '../components/AskAnswer.vue'
 import SavedChats from '../components/SavedChats.vue'
@@ -16,7 +16,7 @@ const route = useRoute()
 const router = useRouter()
 const avatar = '/art/avatar.png'
 const article = computed(() => typeof route.query.slug === 'string' ? route.query.slug : '')
-const { groups, chat, slug, question, pending, error, storageWarning, open, remove, save, rate, submit } = useAsk(article.value)
+const { groups, chat, slug, question, pending, error, storageWarning, open, remove, save, rate, submit, stop } = useAsk(article.value)
 const posts = ref<PostSummary[]>([])
 const postsError = ref(false)
 const narrow = ref(window.innerWidth <= 760)
@@ -171,7 +171,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', resize))
                 <option v-for="post in posts" :key="post.slug" :value="post.slug">{{ post.title }}</option>
               </select>
             </label>
-            <button type="submit" aria-label="发送问题" :disabled="!!pending"><ArrowUp :size="22" /></button>
+            <button v-if="pending" type="button" aria-label="停止回答" title="停止回答" @click="stop">
+              <Square :size="16" fill="currentColor" />
+            </button>
+            <button v-else type="submit" aria-label="发送问题"><ArrowUp :size="22" /></button>
           </div>
         </form>
         <small>回答基于博客中已发布的文章，可点击来源查看原文。</small>

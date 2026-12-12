@@ -1,6 +1,7 @@
 package blog
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -69,11 +70,15 @@ func (s *Server) findPost(key string) (Post, error) {
 }
 
 func (s *Server) posts(includeDraft bool, q string) ([]Post, error) {
+	return s.postsContext(context.Background(), includeDraft, q)
+}
+
+func (s *Server) postsContext(ctx context.Context, includeDraft bool, q string) ([]Post, error) {
 	query := postQuery
 	if !includeDraft {
 		query += "WHERE status='published' "
 	}
-	rows, err := s.db.Query(query + "ORDER BY published_at DESC NULLS LAST, created_at DESC")
+	rows, err := s.db.QueryContext(ctx, query+"ORDER BY published_at DESC NULLS LAST, created_at DESC")
 	if err != nil {
 		return nil, err
 	}

@@ -14,6 +14,8 @@ import (
 	"turboblog/internal/rag"
 )
 
+const defaultAIMaxConcurrent = 4
+
 type Config struct {
 	PublicURL                                             string
 	TrustProxy                                            bool
@@ -24,7 +26,7 @@ type Config struct {
 	SensitiveWords                                        []string
 	AIKey, AIURL, AIModel                                 string
 	AITimeout                                             time.Duration
-	AIMaxContext                                          int
+	AIMaxContext, AIMaxConcurrent                         int
 	DatabaseURL, AgentURL, AgentToken                     string
 	RAG                                                   rag.Config
 }
@@ -138,7 +140,8 @@ func configFrom(root string, values map[string]string) Config {
 		RateMax:    number("COMMENT_RATE_LIMIT_MAX", 6), CaptchaFailures: number("CAPTCHA_FAILURE_LIMIT", 5),
 		AIKey: get("AI_API_KEY"), AIURL: first(get("AI_API_URL"), base), AIModel: model,
 		AITimeout: time.Duration(timeout * float64(time.Second)), AIMaxContext: number("AI_MAX_CONTEXT_CHARS", 5000),
-		AgentURL: get("AGENT_URL"), AgentToken: get("AGENT_TOKEN"),
+		AIMaxConcurrent: number("AI_MAX_CONCURRENT", defaultAIMaxConcurrent),
+		AgentURL:        get("AGENT_URL"), AgentToken: get("AGENT_TOKEN"),
 		RAG: ragConfig(get),
 	}
 	words, ok := lookup("SENSITIVE_WORDS")

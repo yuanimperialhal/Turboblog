@@ -14,7 +14,7 @@ func isolateConfig(t *testing.T) {
 		ENV_FILE HOST PORT PUBLIC_URL TRUST_PROXY DATABASE_URL SQLITE_FILE SEED_DATA_FILE UPLOAD_DIR DIST_DIR
 		ADMIN_TOKEN ADMIN_PASSWORD JSON_BODY_LIMIT IMAGE_UPLOAD_LIMIT COMMENT_RATE_LIMIT_WINDOW_MS
 		COMMENT_RATE_LIMIT_MAX CAPTCHA_FAILURE_LIMIT SENSITIVE_WORDS
-		AI_API_BASE AI_API_URL AI_PROVIDER AI_MODEL AI_API_KEY AI_TIMEOUT_SECONDS AI_MAX_CONTEXT_CHARS
+		AI_API_BASE AI_API_URL AI_PROVIDER AI_MODEL AI_API_KEY AI_TIMEOUT_SECONDS AI_MAX_CONTEXT_CHARS AI_MAX_CONCURRENT
 		AGENT_URL AGENT_TOKEN EMBEDDING_API_URL EMBEDDING_MODEL EMBEDDING_API_KEY EMBEDDING_DIMENSIONS
 		RERANK_API_URL RERANK_API_KEY RERANK_MODEL RAG_TOP_K RAG_TOP_N RAG_MIN_SIMILARITY
 		RAG_CHUNK_SIZE RAG_OVERLAP RAG_TIMEOUT_SECONDS`) {
@@ -130,6 +130,16 @@ func TestLoadConfigLiteralSecrets(t *testing.T) {
 	c, err := LoadConfig()
 	if err != nil || c.AdminPassword != "a'b# $VALUE" || c.RAG.EmbeddingKey != "a$KEY" || c.RAG.MinSimilarity != 0.6 {
 		t.Fatal("literal values or similarity threshold not preserved")
+	}
+}
+
+func TestAIMaxConcurrent(t *testing.T) {
+	isolateConfig(t)
+	for value, want := range map[string]int{"": 4, "0": 4, "-1": 4, "bad": 4, "2": 2} {
+		t.Setenv("AI_MAX_CONCURRENT", value)
+		if got := FromEnv().AIMaxConcurrent; got != want {
+			t.Errorf("AI_MAX_CONCURRENT=%q: got %d, want %d", value, got, want)
+		}
 	}
 }
 

@@ -62,10 +62,24 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request) error {
 		return fail(http.StatusBadRequest, "Invalid article scope")
 	}
 	slug = strings.TrimSpace(slug)
-	ctx, cancel := context.WithTimeout(r.Context(), s.aiTimeout())
+	select {
+	case s.askSlots <- struct{}{}:
+		defer func() { <-s.askSlots }()
+	default:
+		w.Header().Set("Retry-After", "1")
+		return fail(http.StatusTooManyRequests, "Too many concurrent questions")
+	}
+
+	// A model timeout still allows a local answer. A disconnect cancels
+	// retrieval and the final check of article revisions as well.
+	ctx := r.Context()
+	modelCtx, cancel := context.WithTimeout(ctx, s.aiTimeout())
 	defer cancel()
 	query := withHistory(question, body["history"])
 	sources, before, err := s.knowledge(ctx, query, slug)
+	if ctx.Err() != nil {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -82,12 +96,15 @@ func (s *Server) ask(w http.ResponseWriter, r *http.Request) error {
 		}
 		var response aiResponse
 		if usePi {
-			response = s.agentAnswer(ctx, query, slug, sources)
+			response = s.agentAnswer(modelCtx, query, slug, sources)
 		} else {
-			response = s.modelAnswer(ctx, strings.Join(query, "\n追问："), sources)
+			response = s.modelAnswer(modelCtx, strings.Join(query, "\n追问："), sources)
 		}
 		// During generation an editor may have changed or unpublished a post.
-		posts, err := s.posts(false, "")
+		posts, err := s.postsContext(ctx, false, "")
+		if ctx.Err() != nil {
+			return nil
+		}
 		if err != nil {
 			return err
 		}

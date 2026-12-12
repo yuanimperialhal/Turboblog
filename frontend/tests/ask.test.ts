@@ -2,10 +2,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { request } from '../src/api'
+import { ApiError, request } from '../src/api'
 import AskView from '../src/views/AskView.vue'
 
-vi.mock('../src/api', () => ({ request: vi.fn() }))
+vi.mock('../src/api', async importOriginal => ({ ...await importOriginal<typeof import('../src/api')>(), request: vi.fn() }))
 const api = vi.mocked(request)
 const posts = [
   { slug: 'light', title: '轻量博客', status: 'published', tags: ['技术'], publishedAt: '2026-04-26' },
@@ -124,11 +124,79 @@ it('rejects short questions, keeps failed input, and ignores a stale request aft
   let finish!: (value: unknown) => void
   api.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
   await ask('再问一次')
-  expect(view.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+  const signal = api.mock.calls.at(-1)![1]?.signal
+  expect(view.find('button[type="submit"]').exists()).toBe(false)
   await click('新建对话')
+  expect(signal?.aborted).toBe(true)
+  api.mockResolvedValueOnce({ ...answer, answer: '新对话的回答' })
+  await ask('新问题')
   finish(answer)
   await flushPromises()
   expect(view.text()).not.toContain('正文优先')
+  expect(view.text()).toContain('新对话的回答')
+  view.unmount()
+})
+
+it('keeps the question and previous answers on 429, including when regenerating, and allows manual retry', async () => {
+  const { view, ask, click } = await setup('/ask?slug=light')
+  api.mockResolvedValueOnce(answer)
+  await ask('如何轻量化？')
+  const saved = localStorage.getItem('turbo.ask.v1')
+  const busy = new ApiError('Too many requests', 429)
+  api.mockRejectedValueOnce(busy)
+  await ask('能举个例子吗？')
+  expect(view.get('[role="alert"]').text()).toContain('繁忙，请稍后重试')
+  expect(view.get('textarea').element.value).toBe('能举个例子吗？')
+  expect(localStorage.getItem('turbo.ask.v1')).toBe(saved)
+  expect(view.text()).toContain('正文优先')
+
+  api.mockRejectedValueOnce(busy)
+  await click('重新回答')
+  await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('繁忙，请稍后重试')
+  expect(view.get('textarea').element.value).toBe('能举个例子吗？')
+  expect(localStorage.getItem('turbo.ask.v1')).toBe(saved)
+  expect(view.text()).toContain('正文优先')
+  api.mockResolvedValueOnce({ ...answer, answer: '举例说明' })
+  await view.get('form').trigger('submit')
+  await flushPromises()
+  expect(api.mock.calls[4]![1]?.body).toBe(api.mock.calls[2]![1]?.body)
+  expect(view.find('[role="alert"]').exists()).toBe(false)
+  expect(view.findAll('.ask-question')).toHaveLength(2)
+  expect(view.text()).toContain('举例说明')
+  view.unmount()
+})
+
+it('stops a single in-flight request and ignores its late failure during the next request', async () => {
+  const { view, ask, click } = await setup()
+  api.mockResolvedValueOnce(answer)
+  await ask('如何轻量化？')
+  let rejectOld!: (reason: Error) => void
+  api.mockReturnValueOnce(new Promise((_, reject) => { rejectOld = reject }))
+  await ask('还有什么建议？')
+  await view.get('form').trigger('submit')
+  expect(api).toHaveBeenCalledTimes(3)
+  const signal = api.mock.calls[2]![1]?.signal
+  expect(signal?.aborted).toBe(false)
+  await click('停止回答')
+  expect(signal?.aborted).toBe(true)
+  expect(view.get('textarea').element.value).toBe('还有什么建议？')
+  expect(view.get('textarea').element.disabled).toBe(false)
+  expect(view.findAll('.ask-question')).toHaveLength(1)
+  expect(view.text()).toContain('正文优先')
+
+  let finish!: (value: unknown) => void
+  api.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  await view.get('form').trigger('submit')
+  rejectOld(new ApiError('Too many requests', 429))
+  await flushPromises()
+  expect(view.find('[role="alert"]').exists()).toBe(false)
+  expect(view.get('textarea').element.disabled).toBe(true)
+  finish({ ...answer, answer: '新的建议' })
+  await flushPromises()
+  expect(view.text()).toContain('新的建议')
+  expect(view.findAll('.ask-question')).toHaveLength(2)
+  expect(view.get('textarea').element.disabled).toBe(false)
   view.unmount()
 })
 

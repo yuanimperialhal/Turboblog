@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -109,6 +110,104 @@ type aiTestTransport func(*http.Request) (*http.Response, error)
 func (f aiTestTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	defer r.Body.Close()
 	return f(r)
+}
+
+func TestAskConcurrentLimit(t *testing.T) {
+	isolateConfig(t)
+	t.Setenv("AI_MAX_CONCURRENT", "1")
+	cfg := configFrom(t.TempDir(), nil)
+	cfg.SeedDataFile = "../../data/db.json"
+	cfg.AIURL, cfg.AIKey, cfg.AIModel = "https://model.invalid", "test-key", "test-model"
+	cfg.AgentToken = "tool-token"
+	s, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	// Hold the first call until cancellation. The second reaches the model
+	// timeout on the test clock, and subsequent requests succeed.
+	synctest.Test(t, func(t *testing.T) {
+		original := http.DefaultTransport
+		defer func() { http.DefaultTransport = original }()
+		calls := 0
+		http.DefaultTransport = aiTestTransport(func(r *http.Request) (*http.Response, error) {
+			calls++
+			if calls <= 2 {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			w := httptest.NewRecorder()
+			fmt.Fprint(w, `{"choices":[{"message":{"content":"模型回答 [1]"}}]}`)
+			return w.Result(), nil
+		})
+		const path, body = "/api/ai/ask", `{"question":"个人博客为什么要轻量"}`
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		first := httptest.NewRecorder()
+		go s.ServeHTTP(first, httptest.NewRequestWithContext(ctx, "POST", path, strings.NewReader(body)))
+		synctest.Wait()
+		if calls != 1 {
+			t.Fatalf("first request did not reach model: %s", first.Body)
+		}
+
+		busy := raw(t, s, "POST", path, "", body, http.StatusTooManyRequests)
+		var result object
+		if calls != 1 || busy.Header().Get("Retry-After") != "1" || json.Unmarshal(busy.Body.Bytes(), &result) != nil || field(result, "error") == "" {
+			t.Fatalf("unexpected overload response: calls=%d headers=%v body=%s", calls, busy.Header(), busy.Body)
+		}
+		request(t, s, "POST", path, "", object{}, 400)
+		request(t, s, "POST", "/internal/tools", cfg.AgentToken, object{"name": "get_latest_posts"}, 200)
+
+		cancel()
+		synctest.Wait()
+		if first.Body.Len() != 0 {
+			t.Fatalf("answered cancelled request: %s", first.Body)
+		}
+		for _, mode := range []string{"local-search", "rag-model", "rag-model"} {
+			got := request(t, s, "POST", path, "", object{"question": "个人博客为什么要轻量"}, 200)
+			if got["mode"] != mode {
+				t.Fatalf("after %d model calls: want %s, got %v", calls, mode, got)
+			}
+		}
+	})
+}
+
+func TestAskCancelWhileWaitingForDatabase(t *testing.T) {
+	s := testServer(t)
+	synctest.Test(t, func(t *testing.T) {
+		// Reserve the only SQLite connection so retrieval cannot run yet.
+		conn, err := s.db.Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		ask := func() *httptest.ResponseRecorder {
+			req := httptest.NewRequestWithContext(ctx, "POST", "/api/ai/ask", strings.NewReader(`{"question":"个人博客"}`))
+			rec := httptest.NewRecorder()
+			go s.ServeHTTP(rec, req)
+			return rec
+		}
+		waiting := []*httptest.ResponseRecorder{ask(), ask(), ask(), ask()}
+		synctest.Wait()
+		extra := ask()
+		synctest.Wait()
+		if extra.Code != 429 || s.db.Stats().WaitCount != 4 {
+			t.Fatal("only the first four local searches should wait for SQLite")
+		}
+		cancel()
+		synctest.Wait()
+		if len(s.askSlots) != 0 {
+			t.Fatal("cancelled requests did not release their slots while SQLite was busy")
+		}
+		for _, rec := range waiting {
+			if rec.Body.Len() != 0 {
+				t.Fatalf("answered cancelled request: %s", rec.Body)
+			}
+		}
+	})
 }
 
 func TestAskCloudAndFallback(t *testing.T) {
