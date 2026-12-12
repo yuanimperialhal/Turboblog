@@ -1,0 +1,12 @@
+{
+  "name": "turbo-blog",
+  "private": true,
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "start": "node scripts/project.mjs start",
+    "build": "node scripts/project.mjs build",
+    "test": "node scripts/project.mjs test",
+    "smoke": "node scripts/project.mjs smoke",
+    "reset-password": "node scripts/project.mjs reset-password"
+  }
+}

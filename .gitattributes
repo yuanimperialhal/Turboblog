@@ -1,0 +1,5 @@
+/scripts/Windows/*.bat text eol=crlf
+/legacy/scripts/*.bat text eol=crlf
+/scripts/*.sh text eol=lf
+/scripts/Linux/*.sh text eol=lf
+/scripts/Linux/*.desktop text eol=lf
