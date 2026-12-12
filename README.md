@@ -76,6 +76,7 @@ Linux 桌面若要求授权，请在项目根目录执行 `chmod +x 'scripts/Lin
 | --- | --- |
 | `frontend/`、`backend/`、`agent/` | Vite 前端项目、Go 服务和可选的 Pi 助手。见[开发与测试指南](docs/PROJECT_GUIDE.md) |
 | `scripts/`、`tests/` | 跨平台启动与账号工具、构建脚本和项目契约测试 |
+| `.github/` | [CI/CD、依赖审计、镜像发布与回滚](docs/CI_CD.md) |
 | `docs/` | [Docker Compose 部署](docs/DEPLOYMENT.md) · [Railway 部署](docs/DEPLOYMENT.md#railway) · [页面设计稿](docs/design/imagegen/prompts.md) |
 | `legacy/` | 旧版静态站、FastAPI 和 Django。见[旧工程与回退说明](legacy/README.md) |
 

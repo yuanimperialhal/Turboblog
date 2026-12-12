@@ -1,0 +1,78 @@
+name: Release images
+
+"on":
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a version tag on a commit reachable from master
+        shell: bash
+        run: |
+          set -euo pipefail
+          number='(0|[1-9][0-9]*)'
+          version="^v${number}[.]${number}[.]${number}$"
+          if [[ ! $GITHUB_REF_NAME =~ $version || ${#GITHUB_REF_NAME} -gt 128 ]]; then
+            echo 'Expected a vX.Y.Z tag with at most 128 characters.' >&2
+            exit 1
+          fi
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/master
+
+  ci:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    concurrency:
+      group: ghcr-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: tested-images
+          path: ${{ runner.temp }}
+      - name: Verify both tested images before login
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker load --input "$RUNNER_TEMP/turboblog-images.tar"
+          for image in turboblog turboblog-agent; do
+            revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image:$GITHUB_SHA")
+            [[ "$revision" == "$GITHUB_SHA" ]]
+          done
+      - name: Publish version and commit tags to GHCR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCKER_CONFIG: ${{ runner.temp }}/ghcr
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          base="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for suffix in '' '-agent'; do
+            target="$base$suffix"
+            for tag in "sha-$GITHUB_SHA" "$GITHUB_REF_NAME"; do
+              docker tag "turboblog$suffix:$GITHUB_SHA" "$target:$tag"
+              docker push "$target:$tag" | tee "$RUNNER_TEMP/push.log"
+            done
+            digest=$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/push.log")
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf -- '- %s (sha-%s) → %s@%s\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" "$target" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
